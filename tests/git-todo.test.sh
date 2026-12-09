@@ -19,8 +19,14 @@ check() {
 mkdir -p "$ROOT/bin"
 cat > "$ROOT/bin/gh" <<'STUB'
 #!/usr/bin/env bash
+# Only the account "personal" is signed in, with the token "personal-token".
+if [ "$1 $2" = "auth token" ]; then
+  [ "$4" = "personal" ] && echo "personal-token" && exit 0
+  exit 1
+fi
 # Records each flag on its own line so a value containing spaces stays intact.
 {
+  echo "token=${GH_TOKEN:-}"
   while [ $# -gt 0 ]; do
     case "$1" in
       --title) echo "title=$2"; shift 2 ;;
@@ -35,7 +41,11 @@ STUB
 chmod +x "$ROOT/bin/gh"
 export PATH="$ROOT/bin:$PATH"
 
-run() { GH_LOG="$ROOT/gh.log" "$GITTODO" "$@" 2>"$ROOT/err"; }
+run() { (cd "$ROOT/repo" && GH_LOG="$ROOT/gh.log" "$GITTODO" "$@" 2>"$ROOT/err"); }
+git init -q "$ROOT/repo"
+unset GH_TOKEN
+origin() { git -C "$ROOT/repo" remote remove origin 2>/dev/null; git -C "$ROOT/repo" remote add origin "$1"; }
+
 logged() { grep "^$1=" "$ROOT/gh.log" | sed "s/^$1=//"; }
 
 echo "=== a one-word title ==="
@@ -45,6 +55,23 @@ check "the body is empty" "$(logged body)" ""
 check "it assigns to you" "$(logged assignee)" "@me"
 check "it prints the issue url" "$(echo "$out" | grep -c 'opened https://github.com/o/r/issues/42')" "1"
 check "it prints the Fixes reminder with the number" "$(echo "$out" | grep -c 'Fixes #42')" "1"
+
+echo "=== the account gh acts as ==="
+run "No remote" >/dev/null
+check "with no origin it keeps the active account" "$(logged token)" ""
+origin "https://github.com/personal/r.git"
+run "Personal" >/dev/null
+check "a repo owned by a signed-in account is acted on as it" "$(logged token)" "personal-token"
+origin "git@github.com:personal/r.git"
+run "Personal over ssh" >/dev/null
+check "an ssh remote is matched too" "$(logged token)" "personal-token"
+origin "https://github.com/SomeOrg/r"
+run "Org" >/dev/null
+check "a repo owned by no signed-in account keeps the active account" "$(logged token)" ""
+origin "https://github.com/personal/r.git"
+GH_TOKEN="given" run "Given" >/dev/null
+check "a token already given wins" "$(logged token)" "given"
+git -C "$ROOT/repo" remote remove origin
 
 echo "=== an unquoted multi-word title is joined, not truncated ==="
 run Add retry backoff to the worker >/dev/null
