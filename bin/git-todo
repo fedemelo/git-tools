@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/../lib/gh-account.sh"
+
 if [ $# -eq 0 ]; then
   echo "usage: git todo <title...> [-b|--body <body>]" >&2
   exit 1
@@ -30,6 +32,7 @@ if [ -z "$title" ]; then
   exit 1
 fi
 
+gh_as_owner_of "$(git remote get-url origin 2>/dev/null || true)"
 issue_url="$(gh issue create --title "$title" --body "$body" --assignee @me)"
 number="${issue_url##*/}"
 

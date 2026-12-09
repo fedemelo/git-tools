@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/../lib/gh-account.sh"
+
 usage="usage: git land [title] [--until <commit>] [--each] [--force]"
 
 force=0
@@ -40,6 +42,7 @@ upstream="$(git rev-parse --abbrev-ref --symbolic-full-name "@{u}" 2>/dev/null)"
 remote="${upstream%%/*}"
 
 remote_url="$(git remote get-url "$remote")"
+gh_as_owner_of "$remote_url"
 repo_owner="$(gh repo view "$remote_url" --json owner -q .owner.login)"
 viewer_login="$(gh api user -q .login)"
 
