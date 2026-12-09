@@ -28,9 +28,14 @@ This symlinks:
 - `hooks/commit-msg` into `~/.config/git/hooks/commit-msg`
 - `ignore` into `~/.config/git/ignore` (git reads this automatically as the global gitignore)
 
-The Python subcommands share their `gh` code from `lib/git_tools/`, which they find beside
-`bin/` by following their own symlink. A copy of either one elsewhere needs `lib/` copied beside
-its `bin/` too.
+The Python subcommands share their `gh` code from `lib/git_tools/`, and `git-land` and
+`git-todo` share `lib/gh-account.sh`. Each finds `lib/` beside `bin/` by following its own
+symlink, so a copy of one elsewhere needs `lib/` copied beside its `bin/` too.
+
+With more than one account signed in to `gh`, `git-land` and `git-todo` act on a repo owned by
+one of them as that account, whichever is active: a personal repo as the personal account while
+a work account is active, say. Any other repo, such as one owned by an organization, gets the
+active account. A `GH_TOKEN` already set always wins.
 
 and sets one config key: `core.hooksPath` to `~/.config/git/hooks`. Git has no default global
 hooks directory, so the `commit-msg` symlink above does nothing without it, and any other value
