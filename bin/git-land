@@ -40,6 +40,7 @@ upstream="$(git rev-parse --abbrev-ref --symbolic-full-name "@{u}" 2>/dev/null)"
 }
 
 remote="${upstream%%/*}"
+base="${upstream#"$remote"/}"
 
 remote_url="$(git remote get-url "$remote")"
 gh_as_owner_of "$remote_url"
@@ -52,7 +53,7 @@ if [ "$repo_owner" != "$viewer_login" ] && [ "$force" -ne 1 ]; then
   exit 1
 fi
 
-git fetch "$remote" "$branch"
+git fetch "$remote" "$base"
 
 read -r behind _ < <(git rev-list --left-right --count "@{u}...HEAD")
 
@@ -112,7 +113,7 @@ land_one() {
   git push "$remote" "$land_tip:refs/heads/$tmp"
   pending_tmp="$tmp"
 
-  pr_url="$(gh pr create --base "$branch" --head "$tmp" --title "$land_title" --body "$body" --assignee @me)"
+  pr_url="$(gh pr create --base "$base" --head "$tmp" --title "$land_title" --body "$body" --assignee @me)"
   echo "git-land: opened $pr_url"
 
   gh pr comment "$pr_url" --body "PR automatically created and merged without review for recordkeeping."
@@ -121,9 +122,9 @@ land_one() {
   # behind==0 was already confirmed, so this is a plain fast-forward — no server-side
   # rebase involved, unlike `gh pr merge --rebase`, which would recreate the commits via
   # GitHub's API and strip GPG signatures / rewrite the committer to the GitHub account email.
-  if git push "$remote" "$land_tip:refs/heads/$branch"; then
+  if git push "$remote" "$land_tip:refs/heads/$base"; then
     pending_tmp=""
-    echo "git-land: pushed directly to $remote/$branch (signatures preserved); PR will auto-close as merged"
+    echo "git-land: pushed directly to $remote/$base (signatures preserved); PR will auto-close as merged"
     git push "$remote" --delete "$tmp" || echo "git-land: could not delete $remote/$tmp, leaving it" >&2
     return 0
   fi
@@ -146,10 +147,10 @@ land_one() {
   pending_tmp=""
   echo "git-land: merged immediately"
 
-  git fetch "$remote" "$branch"
+  git fetch "$remote" "$base"
 
-  if ! git diff --quiet "$land_tip" "$remote/$branch"; then
-    echo "git-land: warning — $remote/$branch diverged from expected content (concurrent push?)." >&2
+  if ! git diff --quiet "$land_tip" "$remote/$base"; then
+    echo "git-land: warning — $remote/$base diverged from expected content (concurrent push?)." >&2
     echo "git-land: not touching local '$branch'. Run 'git pull --rebase' to reconcile." >&2
     return 0
   fi
@@ -157,12 +158,12 @@ land_one() {
   # This path rewrote the landed commits server-side, so anything still sitting on top of
   # them locally is now based on commits that no longer exist upstream and has to be replayed.
   if [ "$land_tip" = "$(git rev-parse HEAD)" ]; then
-    git update-ref "refs/heads/$branch" "$remote/$branch"
-    echo "git-land: local '$branch' synced to $remote/$branch"
-  elif git rebase --onto "$remote/$branch" "$land_tip" "$branch"; then
-    echo "git-land: replayed the still-unlanded commit(s) onto $remote/$branch"
+    git update-ref "refs/heads/$branch" "$remote/$base"
+    echo "git-land: local '$branch' synced to $remote/$base"
+  elif git rebase --onto "$remote/$base" "$land_tip" "$branch"; then
+    echo "git-land: replayed the still-unlanded commit(s) onto $remote/$base"
   else
-    echo "git-land: rebase of the still-unlanded commit(s) onto $remote/$branch hit a conflict." >&2
+    echo "git-land: rebase of the still-unlanded commit(s) onto $remote/$base hit a conflict." >&2
     echo "git-land: resolve it and run 'git rebase --continue' before landing anything else." >&2
     exit 1
   fi
