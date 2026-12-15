@@ -59,6 +59,9 @@ push: pushes to a disposable branch, opens a PR (title defaults to the last comm
 comments that it was auto-created and merged without review, rebase-merges (no squash), and
 deletes the temp branch.
 
+It lands on the upstream branch, whatever the local branch is called, so a worktree branch
+that tracks `origin/main` lands on `main`.
+
 By default it lands everything ahead of upstream as one PR. To split a stack across several
 PRs:
 
