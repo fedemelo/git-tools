@@ -168,5 +168,23 @@ check "replayed onto the rewritten remote head" "$(git rev-parse 'HEAD~2')" "$(g
 check "remainder lands afterwards" "$(remote_log)" "Change number 4,Change number 3,Change number 2,Change number 1,Base commit,"
 check "nothing left ahead" "$(local_ahead)" "0"
 
+echo "=== a branch named apart from its upstream lands on the upstream ==="
+setup renamed 2
+git checkout -q -b feature-x; git branch -q --set-upstream-to=origin/main
+"$GITLAND" >/dev/null 2>&1
+check "remote main has both" "$(remote_log)" "Change number 2,Change number 1,Base commit,"
+check "no branch named after the local one" "$(git -C "$BARE" for-each-ref --format='%(refname:short)' refs/heads/feature-x)" ""
+check "nothing left ahead" "$(local_ahead)" "0"
+
+echo "=== a renamed branch on a protected upstream keeps unlanded commits ==="
+setup renamedprotected 4 1
+git checkout -q -b feature-y; git branch -q --set-upstream-to=origin/main
+c2="$(git rev-list --reverse '@{u}..HEAD' | sed -n 2p)"
+"$GITLAND" --until "$c2" >/dev/null 2>&1
+check "remote rebase-merged the prefix" "$(remote_log)" "Change number 2,Change number 1,Base commit,"
+check "still exactly 2 ahead" "$(local_ahead)" "2"
+check "replayed onto the rewritten remote head" "$(git rev-parse 'HEAD~2')" "$(git rev-parse origin/main)"
+check "local branch kept its name" "$(git symbolic-ref --short HEAD)" "feature-y"
+
 printf '\n=== %d passed, %d failed ===\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
